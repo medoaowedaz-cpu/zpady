@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zpady</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f7a6b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f4f4f4; }
+  h2 { text-align: center; margin: 8px 0 16px; }
+  label { display: block; margin: 12px 0 6px; font-size: 16px; }
+  textarea {
+    width: 100%; box-sizing: border-box; min-height: 120px;
+    font-size: 18px; padding: 10px; border: 1px solid #ccc; border-radius: 8px;
+  }
+  button {
+    width: 100%; font-size: 18px; padding: 12px; margin: 8px 0;
+    border: 0; border-radius: 8px; background: #0f7a6b; color: #fff;
+  }
+  button.secondary { background: #777; }
+  #status { text-align: center; color: #0a7d00; min-height: 24px; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<h2>zpady</h2>
+
+<label for="input">اكتب أو الصق النص:</label>
+<textarea id="input"></textarea>
+
+<button onclick="doConvert()">حوّل</button>
+
+<label for="output">النتيجة:</label>
+<textarea id="output"></textarea>
+
+<button onclick="doCopy()">انسخ النتيجة</button>
+<button class="secondary" onclick="doClear()">امسح</button>
+
+<div id="status"></div>
+
+<script>
+// Windows Arabic 101 layout: English key (lowercase) -> Arabic letter
+const MAP = {
+  'q': 'ض', 'w': 'ص', 'e': 'ث', 'r': 'ق', 't': 'ف', 'y': 'غ', 'u': 'ع', 'i': 'ه',
+  'o': 'خ', 'p': 'ح', '[': 'ج', ']': 'د',
+  'a': 'ش', 's': 'س', 'd': 'ي', 'f': 'ب', 'g': 'ل', 'h': 'ا', 'j': 'ت', 'k': 'ن',
+  'l': 'م', ';': 'ك', "'": 'ط',
+  'z': 'ئ', 'x': 'ء', 'c': 'ؤ', 'v': 'ر', 'b': 'لا', 'n': 'ى', 'm': 'ة',
+  ',': 'و', '.': 'ز', '/': 'ظ'
+};
+const TO_LAT = Object.fromEntries(Object.entries(MAP).map(([k, v]) => [v, k]));
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
+const LATIN_RE = /[A-Za-z]/;
+const PROTECT_RE = /@|:\/\/|^www\.|[A-Za-z]:\\|\.(com|net|org|io|dev|js|ts|html|css|py|txt|pdf|png|jpg|jpeg)\b/i;
+
+function convertToken(tok) {
+  if (!tok || PROTECT_RE.test(tok)) return tok;
+  if (ARABIC_RE.test(tok)) {
+    return tok.replace(/لا|[\s\S]/gu, ch => (TO_LAT[ch] !== undefined ? TO_LAT[ch] : ch));
+  }
+  if (LATIN_RE.test(tok)) {
+    return [...tok].map(c => (MAP[c.toLowerCase()] !== undefined ? MAP[c.toLowerCase()] : c)).join('');
+  }
+  return tok;
+}
+
+function convertText(text) {
+  // Keep `inline code` spans intact, convert everything else word by word
+  return text
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 === 1 ? part : part.split(/(\s+)/).map(convertToken).join('')))
+    .join('');
+}
+
+function setStatus(msg) {
+  document.getElementById('status').textContent = msg;
+  setTimeout(() => { document.getElementById('status').textContent = ''; }, 2000);
+}
+
+function doConvert() {
+  const input = document.getElementById('input').value;
+  document.getElementById('output').value = convertText(input);
+  setStatus('تم التحويل ✔');
+}
+
+function doCopy() {
+  const output = document.getElementById('output');
+  output.select();
+  output.setSelectionRange(0, 999999);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  if (!ok && navigator.clipboard) {
+    navigator.clipboard.writeText(output.value).then(() => setStatus('اتنسخ ✔'));
+    return;
+  }
+  setStatus(ok ? 'اتنسخ ✔' : 'انسخ النص يدويًا');
+}
+
+function doClear() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').value = '';
+  document.getElementById('status').textContent = '';
+}
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
